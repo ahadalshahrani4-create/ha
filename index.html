@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>عاداتي الرمضانية</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Tajawal', sans-serif; background-color: #0a0e1a; margin: 0; color: white; }
+        .animate-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #fallback-loader { display: flex; justify-content: center; align-items: center; height: 100vh; font-size: 1.2rem; color: #f59e0b; }
+    </style>
+</head>
+<body>
+    <div id="root">
+        <div id="fallback-loader">جاري تشغيل التطبيق...</div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc, query } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+        // تعريف الكائنات في النافذة العالمية ليتعرف عليها React
+        window.FirebaseLib = { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc, query };
+        window.firebaseReady = true;
+    </script>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const Icons = {
+            Moon: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>,
+            Trophy: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>,
+            Check: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+            Layout: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>,
+            Calendar: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>,
+            ArrowLeft: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        };
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCc-0kAQTtinJDkn6z-QX12apASSmhn5SQ",
+            authDomain: "ramdanhabits.firebaseapp.com",
+            projectId: "ramdanhabits",
+            storageBucket: "ramdanhabits.firebasestorage.app",
+            messagingSenderId: "1056799214295",
+            appId: "1:1056799214295:web:5cb2d5a0ca7a9b388d7e92",
+            measurementId: "G-T5DNJWH1FN"
+        };
+
+        const APP_ID = "ramadan_habits_2024";
+
+        const App = () => {
+            const [user, setUser] = useState(null);
+            const [currentPage, setCurrentPage] = useState('home');
+            const [points, setPoints] = useState(0);
+            const [completedTasks, setCompletedTasks] = useState({});
+            const [notification, setNotification] = useState(null);
+            const [leaderboard, setLeaderboard] = useState([]);
+            const [error, setError] = useState(null);
+            const [isLibReady, setIsLibReady] = useState(false);
+
+            useEffect(() => {
+                // الانتظار حتى يتم تحميل Firebase في المتصفح
+                const checkLib = setInterval(() => {
+                    if (window.firebaseReady) {
+                        setIsLibReady(true);
+                        clearInterval(checkLib);
+                    }
+                }, 500);
+                return () => clearInterval(checkLib);
+            }, []);
+
+            useEffect(() => {
+                if (!isLibReady) return;
+
+                const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, getFirestore } = window.FirebaseLib;
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+
+                const unsub = onAuthStateChanged(auth, async (u) => {
+                    if (u) {
+                        setUser(u);
+                        loadUserData(db, u.uid);
+                    } else {
+                        try {
+                            await signInAnonymously(auth);
+                        } catch (err) {
+                            setError("تأكدي من تفعيل Anonymous Sign-in في Firebase.");
+                        }
+                    }
+                });
+
+                // جلب قائمة المتصدرين
+                const q = window.FirebaseLib.collection(db, 'artifacts', APP_ID, 'public', 'data', 'leaderboard');
+                const unsubLB = window.FirebaseLib.onSnapshot(q, (snapshot) => {
+                    const data = snapshot.docs.map(d => ({ ...d.data(), id: d.id }));
+                    setLeaderboard(data.sort((a, b) => b.points - a.points).slice(0, 5));
+                }, (err) => console.log("Firestore Leaderboard Error:", err));
+
+                return () => { unsub(); unsubLB(); };
+            }, [isLibReady]);
+
+            const loadUserData = async (db, uid) => {
+                const { doc, getDoc } = window.FirebaseLib;
+                const userRef = doc(db, 'artifacts', APP_ID, 'users', uid, 'profile', 'data');
+                const snap = await getDoc(userRef);
+                if (snap.exists()) {
+                    setPoints(snap.data().points || 0);
+                    setCompletedTasks(snap.data().tasks || {});
+                }
+            };
+
+            const toggleTask = async (taskId, taskPoints) => {
+                if (!user) return;
+                const { getFirestore, doc, setDoc } = window.FirebaseLib;
+                const db = getFirestore();
+
+                const key = `day1-${taskId}`;
+                const isDone = !!completedTasks[key];
+                const newPoints = isDone ? Math.max(0, points - taskPoints) : points + taskPoints;
+                const newTasks = { ...completedTasks, [key]: !isDone };
+
+                setPoints(newPoints);
+                setCompletedTasks(newTasks);
+
+                const userRef = doc(db, 'artifacts', APP_ID, 'users', user.uid, 'profile', 'data');
+                await setDoc(userRef, { points: newPoints, tasks: newTasks }, { merge: true });
+
+                const lbRef = doc(db, 'artifacts', APP_ID, 'public', 'data', 'leaderboard', user.uid);
+                await setDoc(lbRef, { points: newPoints, lastUpdate: Date.now(), userName: `مستخدم ${user.uid.slice(-3)}` }, { merge: true });
+
+                if (!isDone) {
+                    setNotification("تم إضافة النقاط! تقبل الله صالح أعمالك ✨");
+                    setTimeout(() => setNotification(null), 2000);
+                }
+            };
+
+            if (error) return (
+                <div className="min-h-screen flex items-center justify-center p-6 text-center">
+                    <div className="bg-red-500/20 p-6 rounded-2xl border border-red-500/50 max-w-xs">
+                        <h2 className="text-red-400 font-bold mb-2">خطأ في الاتصال</h2>
+                        <p className="text-sm opacity-80">{error}</p>
+                    </div>
+                </div>
+            );
+
+            if (!isLibReady || !user) return <div id="fallback-loader">جاري الاتصال بالسحابة...</div>;
+
+            const DAILY_TASKS = [
+                { id: 'quran', text: 'قراءة ورد من القرآن', points: 20 },
+                { id: 'prayer', text: 'صلاة التراويح', points: 15 },
+                { id: 'dhikr', text: 'الأذكار اليومية', points: 10 },
+                { id: 'charity', text: 'صدقة أو مساعدة غير', points: 15 },
+                { id: 'exercise', text: 'رياضة قبل الإفطار', points: 10 },
+            ];
+
+            return (
+                <div className="min-h-screen text-white p-4 max-w-md mx-auto relative pb-24">
+                    {notification && (
+                        <div className="fixed top-5 left-1/2 -translate-x-1/2 bg-amber-500 text-black px-6 py-2 rounded-full font-bold z-50 shadow-lg animate-in text-sm">
+                            {notification}
+                        </div>
+                    )}
+
+                    <header className="flex justify-between items-center mb-8 py-4">
+                        <div className="flex items-center gap-2">
+                            <span className="text-amber-500"><Icons.Moon /></span>
+                            <h1 className="text-xl font-black">عاداتي</h1>
+                        </div>
+                        <div className="bg-white/10 px-4 py-1 rounded-full border border-white/10">
+                            <span className="text-amber-400 font-bold ml-1">{points}</span>
+                            <span className="text-[10px]">نقطة</span>
+                        </div>
+                    </header>
+
+                    {currentPage === 'home' ? (
+                        <div className="space-y-6 animate-in">
+                            <div className="bg-gradient-to-br from-indigo-600 to-blue-800 p-6 rounded-3xl shadow-xl border border-white/10">
+                                <h2 className="text-2xl font-bold mb-2">رمضان مبارك! 🌙</h2>
+                                <p className="text-sm opacity-80 mb-4">حافظ على عاداتك اليومية ونافس أصدقاءك في التقوى.</p>
+                                <button onClick={() => setCurrentPage('tasks')} className="bg-amber-500 hover:bg-amber-400 text-black font-bold py-3 px-8 rounded-xl text-sm shadow-lg w-full transition-transform active:scale-95">سجل مهامك الآن</button>
+                            </div>
+
+                            <section className="bg-white/5 p-6 rounded-3xl border border-white/5">
+                                <h3 className="font-bold mb-4 flex items-center gap-2 text-amber-400">
+                                    <Icons.Trophy /> قائمة المتصدرين
+                                </h3>
+                                <div className="space-y-3">
+                                    {leaderboard.length > 0 ? leaderboard.map((p, i) => (
+                                        <div key={p.id} className={`flex justify-between items-center p-3 rounded-xl ${p.id === user.uid ? 'bg-amber-500/20 border border-amber-500/30' : 'bg-white/5'}`}>
+                                            <span className="text-sm">{i+1}. {p.id === user.uid ? "أنتِ" : p.userName}</span>
+                                            <span className="font-bold text-amber-400">{p.points}</span>
+                                        </div>
+                                    )) : <p className="text-center text-xs opacity-50 py-4">لا توجد منافسات بعد. كوني الأولى!</p>}
+                                </div>
+                            </section>
+                        </div>
+                    ) : (
+                        <div className="animate-in">
+                            <button onClick={() => setCurrentPage('home')} className="mb-6 text-xs opacity-50 flex items-center gap-1 hover:opacity-100"><Icons.ArrowLeft /> العودة</button>
+                            <h2 className="text-2xl font-black text-amber-500 mb-6 font-tajawal">مهام اليوم</h2>
+                            <div className="space-y-4">
+                                {DAILY_TASKS.map(t => {
+                                    const done = !!completedTasks[`day1-${t.id}`];
+                                    return (
+                                        <div key={t.id} onClick={() => toggleTask(t.id, t.points)} className={`p-5 rounded-2xl border transition-all cursor-pointer flex justify-between items-center ${done ? 'bg-green-500/20 border-green-500/50' : 'bg-white/5 border-white/10'}`}>
+                                            <div className="flex items-center gap-3">
+                                                <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${done ? 'bg-green-500 border-green-500' : 'border-amber-500/50'}`}>
+                                                    {done && <Icons.Check />}
+                                                </div>
+                                                <span className={`text-sm ${done ? 'line-through opacity-50' : ''}`}>{t.text}</span>
+                                            </div>
+                                            <span className="text-xs font-bold text-amber-400">+{t.points}</span>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    )}
+
+                    <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#0a0e1a]/90 backdrop-blur-xl border border-white/10 rounded-3xl p-2 flex gap-10 shadow-2xl">
+                        <button onClick={() => setCurrentPage('home')} className={`p-3 rounded-2xl transition-colors ${currentPage === 'home' ? 'text-amber-500 bg-amber-500/10' : 'opacity-40 hover:opacity-100'}`}><Icons.Layout /></button>
+                        <button onClick={() => setCurrentPage('tasks')} className={`p-3 rounded-2xl transition-colors ${currentPage === 'tasks' ? 'text-amber-500 bg-amber-500/10' : 'opacity-40 hover:opacity-100'}`}><Icons.Calendar /></button>
+                    </nav>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
